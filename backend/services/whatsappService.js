@@ -24,6 +24,7 @@ async function getBaileys() {
       useMultiFileAuthState: baileys.useMultiFileAuthState,
       DisconnectReason: baileys.DisconnectReason,
       fetchLatestBaileysVersion: baileys.fetchLatestBaileysVersion,
+      fetchLatestWaWebVersion: baileys.fetchLatestWaWebVersion,
       Browsers: baileys.Browsers,
     };
   }
@@ -181,21 +182,28 @@ class ShopWhatsAppSession {
     if (this.initializing) return this.initializing;
 
     this.initializing = (async () => {
-      const { makeWASocket, useMultiFileAuthState, DisconnectReason, fetchLatestBaileysVersion, Browsers } = await getBaileys();
+      const { makeWASocket, useMultiFileAuthState, DisconnectReason, fetchLatestBaileysVersion, fetchLatestWaWebVersion, Browsers } = await getBaileys();
 
       const { state, saveCreds } = await useMultiFileAuthState(this.authDir);
-      // Latest WhatsApp Web version - but never let a slow/blocked GitHub
-      // lookup stop the QR from appearing (fall back to Baileys' built-in).
+      // WhatsApp refuses an out-of-date WhatsApp Web version with 405 (no
+      // QR at all). Ask WhatsApp itself for its CURRENT web version first
+      // (web.whatsapp.com), then Baileys' list on GitHub, then Baileys'
+      // built-in one - each with a time limit so the QR is never held up.
+      const withTimeout = (promise) => Promise.race([
+        promise,
+        new Promise((_, reject) => setTimeout(() => reject(new Error("version-timeout")), 8000)),
+      ]);
       let version;
-      try {
-        const latest = await Promise.race([
-          fetchLatestBaileysVersion(),
-          new Promise((_, reject) => setTimeout(() => reject(new Error("version-timeout")), 8000)),
-        ]);
-        version = latest?.version;
-      } catch (error) {
-        console.warn(`[whatsapp:${this.shopId}] could not fetch latest WhatsApp version (${error.message}) - using default`);
+      for (const [label, fetchVersion] of [["WhatsApp Web", fetchLatestWaWebVersion], ["Baileys", fetchLatestBaileysVersion]]) {
+        if (version || typeof fetchVersion !== "function") continue;
+        try {
+          const latest = await withTimeout(fetchVersion());
+          if (Array.isArray(latest?.version) && latest.version.length === 3 && latest.isLatest !== false) version = latest.version;
+        } catch (error) {
+          console.warn(`[whatsapp:${this.shopId}] could not fetch the ${label} version (${error.message})`);
+        }
       }
+      console.log(`[whatsapp:${this.shopId}] using WhatsApp Web version ${version ? version.join(".") : "(Baileys default)"}`);
 
       this.sock = makeWASocket({
         ...(version ? { version } : {}),
