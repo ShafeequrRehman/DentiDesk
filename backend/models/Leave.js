@@ -16,6 +16,9 @@ const leaveSchema = new mongoose.Schema(
     extraFullDay: { type: Boolean, default: false },
     extraTimes: { type: [String], default: [] },
     note: { type: String, default: "", trim: true, maxlength: 300 },
+    // Slot length (minutes) the times above were picked in. Saved as 15
+    // now; older 30-minute entries are widened once (leaveService).
+    slotStep: { type: Number, default: 30 },
     createdBy: { type: String, default: "" },
   },
   { timestamps: true }

@@ -21,7 +21,9 @@ import { fetchPrescriptionImages } from '@/lib/pos-api';
 // (Business Start / End Time, saved on the server) - see setClinicHours.
 export const SLOT_DAY_START = '09:00';
 export const SLOT_DAY_END = '21:00';
-export const SLOT_MINUTES = 30;
+// 15-minute appointment slots (was 30). Old 30-minute leave / extra
+// slots are widened to 15-minute ones on the server (leaveService).
+export const SLOT_MINUTES = 15;
 
 const HHMM = /^\d{2}:\d{2}$/;
 const CLINIC_HOURS_KEY = 'clinic_hours';

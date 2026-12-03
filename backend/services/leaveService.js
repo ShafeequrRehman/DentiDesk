@@ -74,4 +74,22 @@ function leaveMessage(name, date, time, leave) {
   return `${name} is on leave at ${time} on ${date}. Please pick another time.`;
 }
 
-module.exports = { findLeaveFor, leaveMessage, findScheduleProblem };
+// Appointment slots went from 30 to 15 minutes. An old leave / extra slot
+// like "14:00" meant 14:00-14:30, so it now also covers "14:15" - done once
+// per entry (slotStep 30 -> 15) for today and later, on server start.
+function addQuarter(hhmm) {
+  const [h, m] = String(hhmm).split(":").map(Number);
+  const t = h * 60 + m + 15;
+  return `${String(Math.floor(t / 60)).padStart(2, "0")}:${String(t % 60).padStart(2, "0")}`;
+}
+async function upgradeLeaveSlotsTo15() {
+  const today = new Date(Date.now() + 5 * 60 * 60 * 1000).toISOString().slice(0, 10); // Karachi date
+  const old = await Leave.find({ slotStep: { $ne: 15 }, date: { $gte: today } }).select("times extraTimes").lean();
+  for (const leave of old) {
+    const widen = (list) => [...new Set((list || []).flatMap((t) => (HHMM.test(t) ? [t, addQuarter(t)] : [t])))].sort();
+    await Leave.updateOne({ _id: leave._id }, { $set: { times: widen(leave.times), extraTimes: widen(leave.extraTimes), slotStep: 15 } });
+  }
+  if (old.length) console.log(`[leave] widened ${old.length} leave/availability entries to 15-minute slots`);
+}
+
+module.exports = { findLeaveFor, leaveMessage, findScheduleProblem, upgradeLeaveSlotsTo15 };

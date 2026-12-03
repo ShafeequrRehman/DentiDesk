@@ -269,6 +269,8 @@ async function startBackend(port = 5000) {
   try {
     await connectDB();
     await seedDefaults();
+    // One-time: old 30-minute leave slots -> 15-minute slots.
+    require("./services/leaveService").upgradeLeaveSlotsTo15().catch((error) => console.error("[leave] slot upgrade failed:", error.message));
     // Starts the background connectivity poller (see
     // config/connectivityMonitor.js) - runs continuously on its own
     // 5-second timer from here on, independent of the HTTP server.

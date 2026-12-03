@@ -59,7 +59,7 @@ exports.saveLeave = async (req, res) => {
     }
     const leave = await Leave.findOneAndUpdate(
       { ...scope, name, date },
-      { $set: { fullDay, times, extraFullDay, extraTimes, note, createdBy: req.user?.name || req.user?.email || "" }, $setOnInsert: { ...scope, name, date } },
+      { $set: { fullDay, times, extraFullDay, extraTimes, note, slotStep: 15, createdBy: req.user?.name || req.user?.email || "" }, $setOnInsert: { ...scope, name, date } },
       { new: true, upsert: true, runValidators: true },
     ).lean();
     res.json({ ...leave, id: String(leave._id) });
