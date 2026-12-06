@@ -1,7 +1,10 @@
 // The POS slip as a PDF - same clinic header, "APPOINTMENT NO." block,
 // lines and footer as the printed 80mm slip (order-receipt-print.ts), so
 // the patient gets on WhatsApp exactly what the clinic prints.
-import { Document, Image, Page, Path, StyleSheet, Svg, Text, View, pdf } from '@react-pdf/renderer';
+import { Document, Font, Image, Page, Path, StyleSheet, Svg, Text, View, pdf } from '@react-pdf/renderer';
+
+// Wrap whole words only - no "IM-\nPLANTOLOGIST" splits in names.
+Font.registerHyphenationCallback((word) => [word]);
 import { createElement } from 'react';
 import type { SavedOrder } from '@/lib/pos-types';
 import { getStoreSettings } from '@/lib/pos-settings';
@@ -26,8 +29,11 @@ const styles = StyleSheet.create({
   title: { fontFamily: 'Courier-Bold', fontSize: 10 },
   titleSub: { fontFamily: 'Courier-Bold', fontSize: 28, marginTop: 2 },
   text: { lineHeight: 1.3 },
-  row: { flexDirection: 'row', justifyContent: 'space-between' },
-  rowLeft: { flexShrink: 1, paddingRight: 6 },
+  // Left text wraps inside its own column; the amount on the right keeps
+  // its full width, so the two never run over each other.
+  row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', lineHeight: 1.3 },
+  rowLeft: { flexGrow: 1, flexShrink: 1, flexBasis: 0, paddingRight: 6 },
+  rowRight: { flexShrink: 0, flexGrow: 0, textAlign: 'right' },
   bold: { fontFamily: 'Courier-Bold' },
   dashed: { borderTopWidth: 1, borderStyle: 'dashed', borderColor: '#000', marginVertical: 5 },
   footer: { marginTop: 12, alignItems: 'center' },
@@ -44,7 +50,7 @@ function estimateHeight(lines: ReceiptLine[], headerLines: number, hasLogo: bool
   h += 70; // title block
   for (const line of lines) {
     if (line.kind === 'dashed') h += 11;
-    else if (line.kind === 'row') h += LINE * wrapCount(line.left + line.right);
+    else if (line.kind === 'row') h += LINE * Math.max(1, Math.ceil(line.left.length / Math.max(10, CHARS_PER_LINE - line.right.length - 2)));
     else h += LINE * wrapCount(line.text) + (line.spaceBefore ? 6 : 0);
   }
   h += 12 + footerLines * LINE + 10;
@@ -88,7 +94,7 @@ export function OrderReceiptPdf({ order, previousDues, qr }: { order: SavedOrder
             return (
               <View key={i} style={styles.row}>
                 <Text style={[styles.rowLeft, line.bold ? styles.bold : {}]}>{line.left}</Text>
-                <Text style={line.bold ? styles.bold : {}}>{line.right}</Text>
+                <Text style={[styles.rowRight, line.bold ? styles.bold : {}]}>{line.right}</Text>
               </View>
             );
           }
