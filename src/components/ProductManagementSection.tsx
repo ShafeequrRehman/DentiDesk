@@ -142,6 +142,9 @@ export function ProductManagementSection({
   // Note / extra details - shown to patients on the online appointment
   // page only (the card's "Details"). Saved as Product.description.
   const [notes, setNotes] = useState("");
+  // The photo the edited entry had when the form opened - an unchanged photo
+  // is not sent again, so it can't undo a photo saved from an option row.
+  const [loadedImage, setLoadedImage] = useState("");
   // Weekly schedule - days (0=Sun..6=Sat, none = every day) and hours.
   const [workDays, setWorkDays] = useState<number[]>([]);
   const [workStart, setWorkStart] = useState("");
@@ -324,14 +327,16 @@ export function ProductManagementSection({
       setIsSaving(true);
 
       if (editingId) {
+        const base: Partial<ReturnType<typeof getBasePayload>> = getBasePayload();
+        if (image === loadedImage) delete base.image;
         const payload = {
-          ...getBasePayload(),
+          ...base,
           price: Number(price),
           stock: qty ? Number(qty) : 0,
           variation,
           productCode: productCode.trim(),
         };
-        const updated = await updateProduct(editingId, payload);
+        const updated = await updateProduct(editingId, payload as Parameters<typeof updateProduct>[1]);
         if (updated) {
           // Options of the same service share everything but name/price/photo.
           const siblings = editingGroup ? products.filter((p) => p.id !== editingId && p.name === editingGroup.name && p.category === editingGroup.category) : [];
@@ -371,6 +376,7 @@ export function ProductManagementSection({
     setPrice(product.price.toString());
     setQty(product.stock > 0 ? product.stock.toString() : "");
     setImage(product.image || "");
+    setLoadedImage(product.image || "");
     setProductCode(product.productCode || "");
     setWorkAs(product.workAs || "");
     setNotes(product.description || "");
@@ -945,7 +951,7 @@ export function ProductManagementSection({
                     ) : null}
                     <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-[20px] border border-slate-100 bg-slate-50">
                       <img
-                        src={resolveProductImage({ image: group.image, name: group.name, category: group.category })}
+                        src={resolveProductImage({ image: group.image || group.variations.find((v) => v.image)?.image, name: group.name, category: group.category })}
                         alt={group.name}
                         className="h-full w-full object-cover"
                         loading="lazy"
@@ -1034,7 +1040,8 @@ export function ProductManagementSection({
                   <div className="border-t border-slate-100 divide-y divide-slate-50 bg-slate-50/40">
                     {group.variations.map((v) => (
                       <div key={v.id} className="flex items-center justify-between px-4 py-3 pl-[90px] rtl:pl-4 rtl:pr-[90px]">
-                        <div className="text-sm font-black text-slate-700">
+                        <div className="flex items-center gap-2 text-sm font-black text-slate-700">
+                          {v.image ? <img src={resolveProductImage(v)} alt="" className="h-8 w-8 shrink-0 rounded-lg object-cover ring-1 ring-slate-200" /> : null}
                           {v.variation && v.variation !== "Standard" ? v.variation : t("productManagement.directory.standardVariation")}
                         </div>
                         <div className="flex items-center gap-5">
