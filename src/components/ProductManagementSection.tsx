@@ -1198,14 +1198,16 @@ function OptionEditRow({ product, t, inputCls, onSave, onDelete }: {
 }) {
   const [row, setRow] = useState<OptionRow>({ name: product.variation || "", price: String(product.price ?? ""), image: product.image || "" });
   const [saving, setSaving] = useState(false);
+  const [photoNote, setPhotoNote] = useState("");
   const fileRef = useRef<HTMLInputElement | null>(null);
   const changed = row.name.trim() !== (product.variation || "") || Number(row.price) !== Number(product.price) || row.image !== (product.image || "");
   return (
-    <div className="grid grid-cols-1 gap-2 rounded-xl bg-white p-2 ring-1 ring-slate-100 sm:grid-cols-[1fr_110px_auto_auto_auto]">
+    <div className="rounded-xl bg-white p-2 ring-1 ring-slate-100">
+    <div className="grid grid-cols-1 gap-2 sm:grid-cols-[1fr_110px_auto_auto_auto]">
       <input value={row.name} onChange={(e) => setRow({ ...row, name: e.target.value })} className={inputCls} />
       <input type="number" value={row.price} onChange={(e) => setRow({ ...row, price: e.target.value })} className={inputCls} />
       <button type="button" onClick={() => fileRef.current?.click()} className="flex items-center justify-center gap-1.5 rounded-xl bg-white px-3 py-2 text-xs font-black text-indigo-700 ring-1 ring-indigo-200">
-        {row.image ? <img src={resolveProductImage({ image: row.image, name: product.name, category: product.category })} alt="" className="h-6 w-6 rounded object-cover" /> : <Upload size={13} />} Photo
+        {row.image ? <img src={resolveProductImage({ image: row.image, name: product.name, category: product.category })} alt="" className="h-8 w-8 rounded object-cover ring-1 ring-slate-200" /> : <Upload size={13} />} Photo
       </button>
       <input
         ref={fileRef}
@@ -1214,12 +1216,23 @@ function OptionEditRow({ product, t, inputCls, onSave, onDelete }: {
         className="hidden"
         onChange={async (e) => {
           const file = e.target.files?.[0];
+          e.target.value = ""; // the same picture can be picked again
           if (!file) return;
           try {
+            setPhotoNote("Saving photo...");
             const img = await resizeImageToDataUrl(file, t);
-            setRow((r) => ({ ...r, image: img }));
-          } catch {
-            // unreadable picture - ignore
+            const next = { ...row, image: img };
+            setRow(next);
+            // Save the photo straight away - no separate Save press needed.
+            if (next.name.trim() && next.price !== "") {
+              setSaving(true);
+              const ok = await onSave(next).finally(() => setSaving(false));
+              setPhotoNote(ok ? "Photo saved." : "Photo not saved - press Save.");
+            } else {
+              setPhotoNote("Photo added - press Save.");
+            }
+          } catch (error) {
+            setPhotoNote(error instanceof Error ? `Photo not added: ${error.message}` : "Photo not added - try a JPG or PNG picture.");
           }
         }}
       />
@@ -1241,6 +1254,8 @@ function OptionEditRow({ product, t, inputCls, onSave, onDelete }: {
       <button type="button" title="Delete this option" onClick={() => void onDelete()} className="flex items-center justify-center rounded-xl bg-rose-50 px-3 py-2 text-rose-600 hover:bg-rose-100">
         <Trash2 size={14} />
       </button>
+    </div>
+    {photoNote ? <p className={`mt-1 px-1 text-[11px] font-bold ${/not/i.test(photoNote) ? "text-rose-600" : "text-emerald-600"}`}>{photoNote}</p> : null}
     </div>
   );
 }

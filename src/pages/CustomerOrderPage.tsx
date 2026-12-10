@@ -104,7 +104,7 @@ function groupMenuProducts(products: PublicMenuProduct[]): ProductGroup[] {
   // A service with real options: the plain "Standard" entry is not offered.
   return sortByShowOrder(Array.from(map.values()).map((group) => {
     const options = group.variations.filter((v) => v.variation && v.variation !== 'Standard');
-    return options.length && !group.isDeal ? { ...group, variations: options, hasOptions: true } : group;
+    return options.length && !group.isDeal ? { ...group, image: group.image || options.find((v) => v.image)?.image || '', variations: options, hasOptions: true } : group;
   }));
 }
 
@@ -283,11 +283,12 @@ function VariationPickerSheet({ group, inCart, onApply, onClose }: { group: Prod
     });
   }
   return (
-    <div className="glass-overlay fixed inset-0 z-40 flex items-end sm:items-center sm:justify-center" onClick={onClose}>
-      <div className="glass-strong w-full max-w-sm rounded-t-[28px] p-6 sm:rounded-[28px]" onClick={(event) => event.stopPropagation()}>
+    <div className="fixed inset-0 z-40 flex items-end bg-slate-900/50 backdrop-blur-sm sm:items-center sm:justify-center" onClick={onClose}>
+      {/* Solid white - the page behind must not show through */}
+      <div className="w-full max-w-sm rounded-t-[28px] bg-white p-6 shadow-2xl sm:rounded-[28px]" onClick={(event) => event.stopPropagation()}>
         <div className="mb-4 flex items-center gap-3">
           <div className={`h-14 w-14 shrink-0 overflow-hidden rounded-[16px] shadow-inner ${group.color || 'bg-indigo-50'} p-2`}>
-            <img src={getProductImageUrl(group.image) || placeholderImage(group)} alt={group.name} className="h-full w-full object-contain" />
+            <img src={getProductImageUrl(group.variations.find((v) => v.image)?.image || group.image) || placeholderImage(group)} alt={group.name} className="h-full w-full object-contain" />
           </div>
           <div className="min-w-0">
             <h3 className="truncate text-lg font-black text-gray-900">{group.name}</h3>
@@ -303,12 +304,12 @@ function VariationPickerSheet({ group, inCart, onApply, onClose }: { group: Prod
                 key={variation.id}
                 type="button"
                 onClick={() => toggle(variation.id)}
-                className={`flex w-full items-center gap-3 rounded-2xl border px-3 py-2.5 text-left shadow-inner transition ${on ? 'border-[#00B0C7] bg-[#EBFAFC]' : 'border-white/50 bg-white/50 hover:border-[#00B0C7]/70'}`}
+                className={`flex w-full items-center gap-3 rounded-2xl border px-3 py-2.5 text-left shadow-inner transition ${on ? 'border-[#00B0C7] bg-[#EBFAFC]' : 'border-gray-200 bg-white hover:border-[#00B0C7]/70'}`}
               >
                 <span className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md border-2 ${on ? 'border-[#009AAE] bg-[#14BCD1] text-white' : 'border-gray-300 bg-white'}`}>
                   {on ? <Check size={13} strokeWidth={3} /> : null}
                 </span>
-                {img && img !== getProductImageUrl(group.image) ? <img src={img} alt="" className="h-10 w-10 shrink-0 rounded-lg object-cover" /> : null}
+                {img ? <img src={img} alt="" className="h-12 w-12 shrink-0 rounded-lg object-cover ring-1 ring-gray-200" /> : null}
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-black text-gray-900">{variation.variation || 'Standard'}</p>
                   <ScheduleInfo product={variation} compact />

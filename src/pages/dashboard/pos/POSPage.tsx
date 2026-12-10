@@ -496,6 +496,7 @@ export default function POSPage() {
           key,
           name: product.name,
           category: product.category,
+          // (an option added later with its own photo fills a missing one below)
           image: product.image,
           color: product.color,
           description: product.description,
@@ -509,7 +510,7 @@ export default function POSPage() {
     // entry and its price are no longer offered - only the options.
     return sortByShowOrder(Array.from(map.values()).map((group) => {
       const options = group.variations.filter((v) => v.variation && v.variation !== 'Standard');
-      return options.length && !group.isDeal ? { ...group, variations: options, hasOptions: true } : group;
+      return options.length && !group.isDeal ? { ...group, image: group.image || options.find((v) => v.image)?.image || '', variations: options, hasOptions: true } : group;
     }));
   }, [products]);
 
@@ -1936,11 +1937,12 @@ function VariationPickerModal({ group, inCart, onApply, onClose }: { group: Prod
   useBackspaceToClose(onClose);
 
   return (
-    <div className="glass-overlay fixed inset-0 z-50 flex items-center justify-center p-4" onClick={onClose}>
-      <div className="glass-strong w-full max-w-sm rounded-[28px] p-6" onClick={(event) => event.stopPropagation()}>
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm" onClick={onClose}>
+      {/* Solid white - the page behind must not show through */}
+      <div className="w-full max-w-sm rounded-[28px] bg-white p-6 shadow-2xl" onClick={(event) => event.stopPropagation()}>
         <div className="mb-4 flex items-center gap-3">
           <div className="h-14 w-14 shrink-0 overflow-hidden rounded-[16px] bg-slate-100 shadow-[inset_0_1px_0_rgba(255,255,255,0.4),0_6px_16px_-6px_rgba(0,0,0,0.3)]">
-            <img src={resolveProductImage(group)} alt={group.name} className="h-full w-full object-cover" />
+            <img src={resolveProductImage({ ...group, image: group.variations.find((v) => v.image)?.image || group.image })} alt={group.name} className="h-full w-full object-cover" />
           </div>
           <div className="min-w-0">
             <h3 className="truncate text-lg font-black text-gray-900">{group.name}</h3>
@@ -1950,18 +1952,19 @@ function VariationPickerModal({ group, inCart, onApply, onClose }: { group: Prod
         <div className="max-h-[340px] space-y-2 overflow-y-auto">
           {group.variations.map((variation) => {
             const on = picked.has(String(variation.id));
-            const ownImage = variation.image && variation.image !== group.variations[0].image ? resolveProductImage(variation) : '';
+            // Each option's own photo, when it has one.
+            const ownImage = variation.image ? resolveProductImage(variation) : '';
             return (
               <button
                 key={variation.id}
                 type="button"
                 onClick={() => toggle(String(variation.id))}
-                className={`flex w-full items-center gap-3 rounded-2xl border px-3 py-2.5 text-left rtl:text-right shadow-inner transition ${on ? 'border-[#00B0C7] bg-[#EBFAFC]' : 'border-white/50 bg-white/50 hover:border-[#00B0C7]/70'}`}
+                className={`flex w-full items-center gap-3 rounded-2xl border px-3 py-2.5 text-left rtl:text-right shadow-inner transition ${on ? 'border-[#00B0C7] bg-[#EBFAFC]' : 'border-gray-200 bg-white hover:border-[#00B0C7]/70'}`}
               >
                 <span className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md border-2 text-[11px] font-black ${on ? 'border-[#009AAE] bg-[#14BCD1] text-white' : 'border-gray-300 bg-white'}`}>
                   {on ? '✓' : null}
                 </span>
-                {ownImage ? <img src={ownImage} alt="" className="h-10 w-10 shrink-0 rounded-lg object-cover" /> : null}
+                {ownImage ? <img src={ownImage} alt="" className="h-12 w-12 shrink-0 rounded-lg object-cover ring-1 ring-gray-200" /> : null}
                 <p className="min-w-0 flex-1 truncate text-sm font-black text-gray-900">{variation.variation || t('pos.standardVariation')}</p>
                 <span className="shrink-0 text-sm font-black text-gray-900">{cs()}{variation.price}</span>
               </button>
@@ -1975,7 +1978,7 @@ function VariationPickerModal({ group, inCart, onApply, onClose }: { group: Prod
         >
           {chosen.length === 0 ? 'Done (none selected)' : `Add ${chosen.length} option${chosen.length === 1 ? '' : 's'} · ${cs()}${sum}`}
         </button>
-        <button type="button" onClick={onClose} className="glass-pill mt-2 w-full rounded-2xl py-3 text-sm font-black text-gray-600 transition hover:bg-white/70">
+        <button type="button" onClick={onClose} className="mt-2 w-full rounded-2xl bg-gray-100 py-3 text-sm font-black text-gray-600 transition hover:bg-gray-200">
           {t('common.cancel')}
         </button>
       </div>
